@@ -820,37 +820,6 @@ TIL 板块移除后只剩一个 section，所以取 10 条 —— 宽屏下这�
                        (url-hexify-string (downcase tag)) (org2site-xml-escape tag)))
              tags ""))
 
-(defun org2site--uri-encode (s)
-  "encodeURIComponent 语义的百分号编码（原站 mailto 主题就是这么编的：
-  只把标题编码，`[tianheg.co] Re: ' 保留字面）。url-hexify-string 会连方括号冒号一起编。"
-  (let ((out ""))
-    (dolist (b (string-to-list (encode-coding-string s 'utf-8)))
-      (setq out (concat out
-                        (if (or (and (>= b ?A) (<= b ?Z))
-                                (and (>= b ?a) (<= b ?z))
-                                (and (>= b ?0) (<= b ?9))
-                                (memq b '(?- ?_ ?. ?! ?~ ?* ?' ?\( ?\))))
-                            (char-to-string b)
-                          (format "%%%02X" b)))))
-    out))
-
-(defun org2site--mailto-reply-html (title)
-  "「✍️ Reply by email」——主题按原站格式编码。"
-  (format (concat "<p class=\"post-reply\"><a href=\"mailto:i@tianheg.co?subject=%s\">"
-                  "✍️ Reply by email</a></p>\n")
-          (format "[tianheg.co] Re: %s" (org2site--uri-encode title))))
-
-(defun org2site--comments-html (p)
-  "评论区外壳 —— Artalk 已下线（2026-10-29 起 comments.tianheg.co 不再对外），只留邮件回复。"
-  (concat "<section id=\"comments\" class=\"post-comments\">\n"
-          "<h2 class=\"post-comments-head\">"
-          "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" \
-stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">\
-<path d=\"M7.9 20A9 9 0 104 16.1L2 22z\"/></svg>"
-          "<span>Comments</span></h2>\n"
-          (org2site--mailto-reply-html (nth 1 p))
-          "</section>\n"))
-
 ;; ---------------------------------------------------------------- 老页面外链冻结
 ;; 需求（2026-11-11）：超过一年没更新的 posts 与所有根页/静态页，正文里的外链一律
 ;; 转成不可点的文本 —— 老文章里的站点十年后多半已经变质或易主，读者不该被带进去。
@@ -916,7 +885,8 @@ posts：看 #+DATE；没有日期的算老。
     (org2site--kw (expand-file-name (nth 4 p) org2site--org-root) key)))
 
 (defun org2site-post-augment (p body)
-  "文章页补两处（原站有、我们原来没有）：h1 下方的日期条 + 尾部的分割线/标签/评论区。"
+  "文章页补两处：h1 下方的日期条 + 尾部的分割线/标签。
+  评论区（原 Artalk 外壳 + 「Reply by email」）已于 2026-11-30 移除，全站不再有评论区块。"
   (let* ((day (org2site--day (nth 2 p)))
          ;; org2site--day 用 "0000-01-01" 当哨兵（排序落尾、归档归「无日期」组），
          ;; 那是内部约定，不该出现在页面上 —— 它匹配 YYYY-MM-DD 正则，会渲染成
@@ -928,18 +898,16 @@ posts：看 #+DATE；没有日期的算老。
                    (format "<div class=\"post-meta\"><time datetime=\"%s\">%s</time></div>\n"
                            day (org2site-long-date day))
                  ""))
-         (tags (nth 5 p))
-         ;; 功能性页面可以 #+NOCOMMENTS: t 关掉尾部评论区（连同那条分隔线）。
-         (no-comments (equal "t" (org2site--page-kw p "NOCOMMENTS"))))
+         (tags (nth 5 p)))
     (concat (if (string-match "\\`<h1[^>]*>[^<]*</h1>\n" body)
                 (concat (match-string 0 body) meta (substring body (match-end 0)))
               (concat meta body))
-            (unless no-comments "<hr class=\"post-rule\">\n")
+            ;; 分隔线只属于标签页脚：没有标签就不发，否则每篇结尾吊一条孤儿 <hr>。
             (if tags
-                (format "<footer class=\"post-tags\"><div>%s</div></footer>\n"
-                        (org2site-tag-links-html tags))
-              "")
-            (if no-comments "" (org2site--comments-html p)))))
+                (concat "<hr class=\"post-rule\">\n"
+                        (format "<footer class=\"post-tags\"><div>%s</div></footer>\n"
+                                (org2site-tag-links-html tags)))
+              ""))))
 
 (defun org2site--report-bad-slugs (pages)
   "文件名规范检查：一律小写英文 slug，中文名请翻译成英文（用户定的规则）。
