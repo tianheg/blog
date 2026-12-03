@@ -2,11 +2,77 @@
 #+DATE: <2025-05-20 21:56:00>
 #+TAGS[]: English,技术
 
-I have several types of data: Postgres, pure text, and media files (images, audio, videos).
+#+begin_quote
+Rewritten 2026-12. The old version (2025-05) described a Hetzner StorageBox + Borg + GitHub Actions setup that no longer exists: everything was replaced in 2026-11. Today there are two main lines — *restic* for files and *Proxmox Backup Server* for whole machines — plus one cold copy and one remote mirror. This page only describes what actually runs.
+#+end_quote
 
-I use Postgres on Railway for my projects, and I back them up using GitHub Actions. I keep two copies: one as an artifact, and the other on Hetzner Storage Box through Borg.
+** Classify first, then pick a tool
 
-My pure text files are mostly stored on GitHub, such as my blog, TIL (Today I Learned), or diary. My diary is very important, so I also back it up to Hetzner Storage Box.
+Four kinds of data, four different treatments:
 
-The media files are stored locally, and I keep one copy on my portable hard drive. In the future, maybe backup them to the Hetzner Storage Box.
+- *System and virtual machines*: VMs/CTs on the Proxmox host. What you want is "roll the whole machine back" — that is PBS.
+- *Text and config*: notes, blog sources, dotfiles, rc files, keys. What you want is version history and human-readable recovery — restic plus git.
+- *Photos and archives*: tens of GB, append-only in practice. What you want is cheap append-only storage — restic on object storage.
+- *Databases*: copying the live file gives you a torn page. You need a logical dump or a consistent snapshot.
 
+One lesson: *do not force a single tool to cover everything*. Whole-machine backup and file backup solve different problems; doing both with one tool usually ends up mediocre at both.
+
+** Three repositories, three jobs
+
+*** 1. restic "personal" to B2 — photos and archives
+
+The source is *the laptop*, not the server:
+
+| Source | Content |
+|---|---|
+| ~Pictures/Photo~ | original photos |
+| ~Documents/archive~ | personal archive |
+| ~Documents/books~ | ebook library |
+| ~Documents/from-phone/daily~ | diary synced from the phone |
+| ~Documents/Restore Firefox~ | browser profile snapshot (with logins) |
+| ~Documents/keepass/Database.kdbx~ | password database |
+
+The important design choice: *the server pulls, the laptop does not push*. The laptop sleeps and travels; the server is on 24/7. Letting the server pull means the laptop only has to be online at some point. Transfer is ~rsync -a --partial-dir~: resumable and incremental by size+mtime, far more reliable than a hand-rolled file list.
+
+After the rsync staging step, the directory goes into restic, stored on Backblaze B2.
+
+*** 2. restic "small" to R2 — text assets and configuration
+
+This is the "survives a reinstall" part, running daily at 03:00:
+
+- project sources (notes, dotfiles, blog ~org/~ sources, diary);
+- the agent's own config, skills, scripts, sessions and state;
+- *all of /etc* — including private keys, SSH host keys and backup credentials that must not live in git;
+- ~/usr/local/bin~, ~/.ssh~, hand-written scripts;
+- *consistent snapshots* of databases: sqlite copied with ~.backup~ into a state directory, never the live file.
+
+Stored on Cloudflare R2: cheap, no egress fee, and ~restic check --read-data-subset~ runs weekly.
+
+*** 3. PBS to local disk plus B2 — whole machines
+
+VMs and containers are backed up by Proxmox Backup Server, with one datastore on a local disk and a sync to B2. File-level backup cannot save you from "the system disk died and now I am reinstalling by hand"; this layer exists for that day.
+
+** Mirror and cold copy: do not keep every egg in one cloud
+
+- The personal repository is *mirrored* daily to a second object store (restic can copy directly from one repository to another). Main and mirror use separate credentials and separate vendors;
+- A few critical files (dotfiles, exported keys) also live in a private git repository — that layer is the one a human can read;
+- ~restic check~ runs every Sunday: small repositories get structure plus a 2% data sample, large ones get structure only — reading the whole repository costs more in egress than the data itself.
+
+** Retention: define it by what you can afford to lose
+
+- Daily snapshots kept 7–14 days, weekly 4–8, monthly 3–12;
+- For append-only data such as photos, restic deduplication makes extra snapshots almost free;
+- Database dumps are kept shorter (one per day, a week) because they are redundant with the machine-level backup.
+
+** Three questions you have to answer yourself
+
+1. *RPO* — how much can you lose? For photos and archives the goal is "today's additions get backed up today", enforced by a watchdog that runs when the laptop comes online instead of betting on it being awake at 02:30.
+2. *RTO* — how long to recover? Whole machine from PBS takes minutes; files come back from object storage at whatever the link can deliver.
+3. *How do you know a backup is broken?* A daily check reports the last successful run, and a weekly job verifies integrity. *A backup without alerting is not a backup* — silent cron failure is the most common way backups die.
+
+** Mistakes I made
+
+- *Paths inside backup scripts follow the operating system.* After a reinstall a script still pointing at old paths does not fail; it happily backs up an empty directory. First thing after a migration: grep the scripts for old paths, then check that ~restic snapshots~ shows a plausible file count.
+- *Never read a live database file.* sqlite or LevelDB copies taken from a running service are torn; take a consistent snapshot first.
+- *Do not schedule backups on a machine that sleeps.* A laptop is fine as a *source*, not as the executor.
+- *A mirror is not a backup.* Two buckets in the same account are deleted together; the primary and the mirror must live with different vendors.

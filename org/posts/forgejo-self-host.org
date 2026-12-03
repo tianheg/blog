@@ -479,8 +479,7 @@ Two details in the config are easy to get wrong:
   =user@host:/= — the StorageBox root, which is read-only — and the upload fails with
   =rsync: mkstemp "/.forgejo-backup-….tar.gz.XXXXXX" failed: Read-only file system (30)=.
   Keep it at =.= (or a real subdirectory).
-- *Keep the collected SSH files at the archive root.* `sudo cp /etc/ssh/sshd_config
-  /tmp/sshd_config.backup= would land as =tmp/sshd_config.backup` inside the archive
+- *Keep the collected SSH files at the archive root.* ~sudo cp /etc/ssh/sshd_config /tmp/sshd_config.backup~ would land as ~tmp/sshd_config.backup~ inside the archive
   (=tar= strips the leading =/=) and you would have to dig it out during a restore.
   Copying to =./sshd_config.backup= keeps it at the top level, which is where the
   restore script looks for it.

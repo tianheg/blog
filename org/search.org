@@ -29,8 +29,8 @@
   #semantic-input { width: 100%; padding: 0.75rem 1rem; border: 1px solid light-dark(#d1d5db, #4b5563); border-radius: 0.375rem; font-size: 0.9375rem; outline: none; transition: border-color 0.15s; box-sizing: border-box; background: light-dark(#fff, #1f2937); color: light-dark(#1a1a1a, #f3f4f6); }
   #semantic-input:focus { border-color: light-dark(#3d5b7a, #88a1bc); }
 
-/* PageFind 组件的 --pf-* 不能用 light-dark()：它给内部元素带了 `color-scheme: normal`，
-   而在 normal 下 light-dark() 会**按系统偏好**解析 —— 实测「系统深色 + 站点切亮色」时
+/* PageFind 组件的 --pf-* 不能用 light-dark()：它给内部元素带了 ~color-scheme: normal~，
+   而在 normal 下 light-dark() 会*按系统偏好*解析 —— 实测「系统深色 + 站点切亮色」时
    输入框仍是暗底 #1f2937（组件自身 color-scheme 也是 normal，普通声明改不动它，
    只有 !important 有效 —— 不值得为了它跟第三方样式打架）。
    改成按站点状态直接给值：显式切换用类，自动模式用带 :not() 护栏的媒体查询
