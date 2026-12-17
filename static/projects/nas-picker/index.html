@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NAS / 虚拟化主机配置 · E5-2690 v4</title>
-<meta name="description" content="一台 14 核、32G 起、4 盘位的 NAS 兼虚拟化主机的完整配置、规格与选型依据。">
+<meta name="description" content="一台 14 核、64G（2×32G 双通道）、10 个原生 SATA 的 NAS 兼虚拟化主机的完整配置、规格与选型依据。">
 <link rel="canonical" href="https://tianheg.co/projects/nas-picker/">
 <meta property="og:type" content="article">
 <meta property="og:title" content="NAS / 虚拟化主机配置 · E5-2690 v4">
-<meta property="og:description" content="14 核 28 线程、32G REG ECC 起步、10 个原生 SATA、4 个 PCIe 3.0 x16。每个组件附规格、选型依据与踩坑说明。">
+<meta property="og:description" content="14 核 28 线程、64G（2×32G）REG ECC 双通道、10 个原生 SATA、4 个 PCIe 3.0 x16。每个组件附规格、选型依据与踩坑说明。">
 <meta property="og:url" content="https://tianheg.co/projects/nas-picker/">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#f7f5f3" media="(prefers-color-scheme: light)">
@@ -457,8 +457,8 @@
   <p class="eyebrow">Self-built NAS · Hypervisor</p>
   <h1>E5-2690 v4 虚拟化主机</h1>
   <p class="lede">
-    14 核 28 线程、32G REG ECC（RDIMM）起步、10 个原生 SATA、4 个 PCIe 3.0 x16 槽。定位是跑 Proxmox VE：上面开虚拟机和容器，同时承担 NAS 存储。
-    主板选的是工作站板（Square ILM 扣具），所以散热器和机箱都用消费级产品，不用买服务器配件。当前配置不含独立显卡，硬盘先上一块——E5 没有核显但主板的 BMC 提供 VGA 与 IPMI，装机不需要独显。规格取自各家官方文档，数量可自行调整。
+    14 核 28 线程、2 × 32G REG ECC（RDIMM）双通道、10 个原生 SATA、4 个 PCIe 3.0 x16 槽。定位是跑 Proxmox VE：上面开虚拟机和容器，同时承担 NAS 存储。
+    主板选的是工作站板（Square ILM 扣具），所以散热器和机箱都用消费级产品，不用买服务器配件。当前配置不含独立显卡，存储是 480G SATA 系统盘 + 2T NVMe + 4T 机械盘——E5 没有核显但主板的 BMC 提供 VGA 与 IPMI，装机不需要独显。规格取自各家官方文档，数量可自行调整。
   </p>
 </header>
 
@@ -471,18 +471,18 @@
 
 <div class="sect"><h2>后续可加</h2><div class="rule"></div></div>
 <div class="optional">
-  <p>主板上有 4 个 PCIe 3.0 x16 槽、8 个内存槽，现在只用掉 1 个槽和 1 条内存。下面几项都可以以后补，不影响现在开工。</p>
+  <p>主板上有 4 个 PCIe 3.0 x16 槽、8 个内存槽，现在用掉 1 个 PCIe 槽和 2 条内存（A1 + B1）。下面几项都可以以后补，不影响现在开工。</p>
   <div class="opt">
     <h3>Arc A380 硬解卡</h3>
     <p>只有<strong>视频转码</strong>时才需要它。局域网用 App 直接播放时服务器不转码，显卡全程闲着；触发转码的情况是浏览器播放、老设备不支持 HEVC、外网带宽不够要降码率、PGS 字幕烧录。加装后支持 AV1 编解码。同价位与更高价位的其他候选、以及本板带不动哪些卡，见下一节对照表。</p>
   </div>
   <div class="opt">
-    <h3>加第二、第三、第四条 32G 内存</h3>
-    <p>单条 32G 起步，加第二条升双通道（64G），加到四条是四通道 <strong>1DPC 满载（128G），频率满速 2400</strong>。再往上加到 8 条是 256G，但变成 2DPC，频率自动降一档——见下一节的表。</p>
+    <h3>加第三、第四条 32G 内存</h3>
+    <p>现在是 2 条 32G 双通道（64G）；加到四条是四通道 <strong>1DPC 满载（128G），频率满速 2400</strong>。再往上加到 8 条是 256G，但变成 2DPC，频率自动降一档——见下一节的表。</p>
   </div>
   <div class="opt">
     <h3>硬盘扩到 4 块</h3>
-    <p>规划上限 4 盘位，主板的 10 个 SATA 现在只用掉 1 个。SETA D1 有 6 个通用盘位加 4 个 5.25 英寸位（可转硬盘或加热插拔抽取盒），不需要加 HBA 卡。</p>
+    <p>规划上限 4 盘位，主板的 10 个 SATA 现在只用掉 2 个（480G 系统盘 + 4T 机械盘）。SETA D1 有 6 个通用盘位加 4 个 5.25 英寸位（可转硬盘或加热插拔抽取盒），不需要加 HBA 卡。</p>
   </div>
 </div>
 
@@ -513,6 +513,9 @@
 <p class="codecs-note">
   <strong>怎么选</strong>：NAS 文件服务的瓶颈是千兆网（125 MB/s），2133 和 2400 完全看不出差别，<strong>容量优先，直接上 8 条 256G</strong>。只有跑 TB 级模型推理或大规模编译、吃内存带宽时才值得为 1DPC 砍掉一半容量。
   想 8 条同时满 2400 只有一条路：换 <code>LRDIMM</code>（QRx4），它在 2DPC 不掉频——但 LRDIMM 二手价高、货源少，这条板子上限 512G～1TB，Ultra 级价位。
+</p>
+<p class="codecs-note">
+  <strong>本机实测（2 条 Samsung M393A4K40CB1-CRC 32G，A1 + B1）：</strong>4 线程并行读 35.2 GB/s，约为双通道理论上限 38.4 GB/s 的 92%；单线程读 14.0 GB/s（单核实测上限，单条时 sysbench 顺序读 17.7 GB/s，已贴单通道上限 19.2 GB/s）。
 </p>
 
 <div class="sect"><h2>加装 A380 后的硬解能力</h2><div class="rule"></div></div>
@@ -625,7 +628,7 @@
 (function () {
   "use strict";
 
-  var KEY = "nas-build-single-v3";
+  var KEY = "nas-build-single-v4";
 
   var PARTS = [
     {
@@ -685,20 +688,20 @@
     },
     {
       role: "内存",
-      model: "DDR4-2400 REG ECC 32G × 1",
-      note: "单条起步 · 后续按需加",
-      qty: 1,
+      model: "DDR4-2400 REG ECC 32G × 2",
+      note: "双通道 64G · Samsung 2Rx4",
+      qty: 2,
       specs: [
-        ["总容量", "32 GB"],
-        ["类型", "RDIMM"],
+        ["总容量", "64 GB"],
+        ["型号", "M393A4K40CB1-CRC"],
         ["频率", "2400 MT/s"],
-        ["通道", "单通道（1 条）"],
+        ["通道", "双通道（A1 + B1）"],
         ["满速插法", "4 条（1DPC）"],
         ["ECC", "支持"],
         ["频率上限", "2400（CPU 原生）"]
       ],
-      good: "单条 32G 起步能把预算压到最低，REG ECC 又是 DDR4 里单位容量最便宜的——服务器拆机货源充足。",
-      bad: "单条是单通道，内存带宽只有四通道的 1/4。对 NAS 文件服务无影响（千兆网是瓶颈），但跑多路转码或模型推理会受限。",
+      good: "两条 32G 分插 A1 / B1（通道 A/B）→ 双通道 64G。实测 4 线程读 35.2 GB/s，理论双通道 38.4 GB/s 的 92%。",
+      bad: "只用了 4 个通道里的 2 个（A/B），C/D 空着；想四通道满速还得再加两条同型号。",
       more: [
         "为什么强调 <strong>REG</strong>：DDR4 有两种 ECC，ECC UDIMM（无缓冲，C246/AM4 用）和 REG ECC RDIMM（带寄存器，X99/EPYC 用），电气不兼容。停产之后 ECC UDIMM 存量少、价格被推得很高，而 REG ECC 因为服务器拆机量大反而便宜。",
         "四通道板的最优插法是<strong>每通道一条（4 条）</strong>或每通道两条（8 条）。插 6 条这种配置容量上去了，但有两个通道被迫 2DPC，而 Intel 内存控制器要求全通道同频——整个系统会按最保守的档位降频。",
@@ -706,7 +709,7 @@
         "<strong>1DPC 与 2DPC 的量化差别见下方《内存插法与频率》表</strong>：4 条跑满 2400（76.8 GB/s），8 条降到 2133（68.3 GB/s），带宽差约 11%。NAS 场景察觉不到，直接按容量堆。",
         "E5 v4 的原生上限是 DDR4-2400。买 2666 或 3200 的条子会降频运行，没必要多花钱。",
         "<strong>也不要买 2133 的。</strong>便宜一点，但整机会按 2133 跑——E5 v4 支持 2400，两者价差不大时没有理由主动降频。理想是四条同型号 DDR4-2400 2Rx4，1DPC 满速。",
-        "单条起步的现实取舍：带宽掉到 1/4，但 NAS 的 SMB 传输上限是千兆网（125 MB/s），单通道绰绰有余；PVE 跑几个容器和 VM 也是容量优先于带宽。<strong>等开始跑 Immich 或 Jellyfin 多容器时再加第二条</strong>，那时自动升双通道。",
+        "现实的取舍：双通道 64G 对千兆网（125 MB/s）和 PVE 的容器/VM 早已够用；再加两条（C/D）才是四通道 128G、1DPC 满速 2400。",
       ]
     },
     {
@@ -782,17 +785,19 @@
     },
     {
       role: "存储",
-      model: "4T 3.5\" CMR × 1",
-      note: "先上一块 · 无冗余",
+      model: "4T 3.5\" CMR × 1（WD40EFZZ）",
+      note: "单盘 ZFS · 无冗余",
       qty: 1,
       tb: 4,
       specs: [
         ["单盘容量", "4 TB"],
         ["总容量", "4 TB"],
         ["记录方式", "CMR"],
-        ["接口", "SATA 6Gb/s"]
+        ["接口", "SATA 6Gb/s"],
+        ["转速", "5400 rpm"],
+        ["缓存", "128 MB"]
       ],
-      good: "4T 的每 TB 成本比 2T 更低。先上一块起步，机箱还剩 7 个盘位、主板还剩 9 个 SATA 口。",
+      good: "WD Red Plus 4T（WD40EFZZ，CMR，5400 rpm，128 MB）做 ZFS 单盘池 tank；机箱还剩 7 个盘位、主板还剩 8 个 SATA 口。",
       bad: "单盘没有冗余——盘坏数据全没。重要数据必须有异地备份，或者等二等盘到位再组镜像。",
       more: [
         "<strong>SMR 是最大的坑</strong>。叠瓦盘在 ZFS/RAID 重建时写入性能会崩到几 MB/s，甚至因超时被判掉盘——等于重建过程中再坏一块，数据全没。二手 4T 里混着大量 SMR 型号，必须按型号逐个确认。",
@@ -806,20 +811,20 @@
     },
     {
       role: "转接",
-      model: "PCIe 转 M.2 × 2",
-      note: "主板无原生 M.2",
-      qty: 2,
+      model: "PCIe 转 M.2 × 1",
+      note: "主板无原生 M.2 · 系统盘走 SATA",
+      qty: 1,
       specs: [
         ["接口", "PCIe 3.0 x4"],
-        ["槽位", "x4 / x8 槽"],
-        ["用途", "系统盘 + VM 盘"]
+        ["槽位", "x16 槽"],
+        ["用途", "NVMe 数据盘（WD SN850X 2T）"]
       ],
-      good: "两块 NVMe 分开插在不同 x16 槽位，系统盘和虚拟机磁盘物理隔离，一块坏了不影响另一块。",
-      bad: "占用两个 PCIe 槽；注意 x4 槽共享规则，别让显卡挡住。",
+      good: "系统盘用 2.5\" SATA SSD（Intel S4510 480G），只有 NVMe（WD SN850X 2T）需要转接卡：4 个 x16 用掉 1 个，还剩 3 个。",
+      bad: "系统盘走 SATA 带宽约是 NVMe 的 1/6，但 PVE 本身读写很低，不碍事。",
       more: [
-        "X10SRA-F 没有 M.2 插槽，所有 NVMe 都要走 PCIe 转接。选卡看两点：<strong>是否支持 PCIe 3.0 x4</strong>，以及<strong>有没有散热片</strong>——NVMe 在机箱里温度容易上 70 度。",
-        "不需要买带 PLX 芯片的多盘卡。两块盘用两张单盘转接卡分别插在不同槽位，比一张双盘卡更灵活，也不受 PCIe 分叉支持的限制。",
-        "这块板有 4 个 PCIe 3.0 x16 槽，插两张转接卡不会互相影响；但要留意插槽通道分配（16/16/NA/8），插满三四张卡时单槽会降到 x8。"
+        "X10SRA-F 没有 M.2 插槽，NVMe 要走 PCIe 转接。选卡看两点：<strong>是否支持 PCIe 3.0 x4</strong>，以及<strong>有没有散热片</strong>——NVMe 在机箱里温度容易上 70 度。",
+        "不需要买带 PLX 芯片的多盘卡。单盘用单盘转接卡插 x16 槽位，比一张多盘卡更灵活，也不受 PCIe 分叉支持的限制。",
+        "这块板有 4 个 PCIe 3.0 x16 槽，现在只用了 1 个（NVMe），还有 3 个；插多张卡时留意插槽通道分配（16/16/NA/8），插满三四张卡时单槽会降到 x8。"
       ]
     },
     {
@@ -862,10 +867,10 @@
 
   var FACTS = [
     ["核心", "14C / 28T", "E5-2690 v4"],
-    ["内存", "32 GB", "REG ECC 单条起步"],
-    ["盘位", "4 盘", "规划上限"],
+    ["内存", "64 GB", "2 × 32G REG ECC 双通道"],
+    ["盘位", "3 盘", "480G SATA + 2T NVMe + 4T HDD"],
     ["PCIe", "40 条", "4 × x16"],
-    ["空槽", "3 个", "x16 可加显卡"],
+    ["空槽", "3 个", "x16（NVMe 占 1 个）"],
     ["功耗", "135 W", "待机 60–85W"]
   ];
 
