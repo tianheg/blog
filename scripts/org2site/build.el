@@ -909,6 +909,100 @@ posts：看 #+DATE；没有日期的算老。
                                 (org2site-tag-links-html tags)))
               ""))))
 
+;; ---------------------------------------------------------------- 足迹地图弹窗
+;; /footprints/ 的正文（org/footprints.org）自带 leaflet 地图与 `leafletLoc` 标记数组；
+;; 文章按 `#+LOCATION:` 归到城市，点开标记列出对应文章。旧 Hugo 版的
+;; layouts/footprints/single.html 干的就是这件事（从 front matter `location` 分组、
+;; 跳过 -en.md），换管线时整块丢了 —— 这里是等价的 org2site 实现。
+
+(defun org2site--footprints-posts (pages)
+  "LOCATION 值 → ((标题 . URL) ...)，保持 pages 的日期倒序。跳过 -en 篇（旧版行为）。"
+  (let ((h (make-hash-table :test 'equal)))
+    (dolist (p pages)
+      (when (and (string= (nth 3 p) "posts")
+                 (not (string-suffix-p "-en.org" (nth 4 p))))
+        (let ((loc (org2site--page-kw p "LOCATION")))
+          (when (and loc (> (length loc) 0))
+            (puthash loc (append (gethash loc h)
+                                 (list (cons (nth 1 p) (nth 0 p))))
+                     h)))))
+    h))
+
+(defun org2site-footprints-script (pages)
+  "返回 <script>：把「城市 → 文章」数据注入 leaflet 标记弹窗。
+键按城市名排序 —— maphash 的遍历顺序不确定，不排序会破坏逐字节可复现。
+弹窗内容用 DOM API 拼（不用字符串拼 innerHTML），标题里的 < & 不会被当标签。"
+  (let* ((h (org2site--footprints-posts pages))
+         (locs (sort (let (ks)
+                       (maphash (lambda (k _v) (push k ks)) h)
+                       ks)
+                     #'string<))
+         (entries
+          (mapconcat
+           (lambda (loc)
+             (format "    %s: [%s]"
+                     (json-encode loc)
+                     (mapconcat
+                      (lambda (tp)
+                        (format "{title: %s, url: %s}"
+                                (json-encode (car tp)) (json-encode (cdr tp))))
+                      (gethash loc h) ", ")))
+           locs ",\n")))
+    (concat
+     "<script>\n"
+     "(function () {\n"
+     "  var locationPosts = {\n" entries "\n  };\n"
+     "  if (typeof mymap === 'undefined' || typeof leafletLoc === 'undefined') return;\n"
+     "  function popupFor(name) {\n"
+     "    var posts = locationPosts[name] || [];\n"
+     "    var box = document.createElement('div');\n"
+     "    box.className = 'fp-popup';\n"
+     "    var title = document.createElement('b');\n"
+     "    title.textContent = name;\n"
+     "    box.appendChild(title);\n"
+     "    if (posts.length > 0) {\n"
+     "      var ul = document.createElement('ul');\n"
+     "      for (var i = 0; i < posts.length; i++) {\n"
+     "        var li = document.createElement('li');\n"
+     "        var a = document.createElement('a');\n"
+     "        a.href = posts[i].url;\n"
+     "        a.textContent = posts[i].title;\n"
+     "        li.appendChild(a);\n"
+     "        ul.appendChild(li);\n"
+     "      }\n"
+     "      box.appendChild(ul);\n"
+     "    } else {\n"
+     "      var empty = document.createElement('div');\n"
+     "      empty.className = 'fp-empty';\n"
+     "      empty.textContent = '暂无关联文章';\n"
+     "      box.appendChild(empty);\n"
+     "    }\n"
+     "    return box;\n"
+     "  }\n"
+     "  mymap.eachLayer(function (layer) {\n"
+     "    if (!(layer instanceof L.Marker)) return;\n"
+     "    var latlng = layer.getLatLng();\n"
+     "    for (var i = 0; i < leafletLoc.length; i++) {\n"
+     "      var loc = leafletLoc[i];\n"
+     "      if (Math.abs(loc.coordinates[0] - latlng.lat) < 0.001 &&\n"
+     "          Math.abs(loc.coordinates[1] - latlng.lng) < 0.001) {\n"
+     ;; 重新 bindPopup 而不是只 setPopupContent：要带 maxHeight —— 深圳 14 篇，
+     ;; 不限高弹窗高 459px 把 480px 的地图撑满、手机上连关闭按钮都被顶出去；
+     ;; 限高后 Leaflet 自己给内容区滚动条并 autoPan 留边。
+     ;; maxWidth 按地图宽度算：Leaflet 的 maxWidth 只管内容区，弹窗外框还要多出
+     ;; ~47px，写死 300 在 372px 的手机地图上装不下（左右 autoPan 留白 48+24）。
+     "        var mw = mymap.getSize().x - 124;\n"
+     "        if (mw > 300) mw = 300;\n"
+     "        if (mw < 160) mw = 160;\n"
+     "        layer.unbindPopup();\n"
+     "        layer.bindPopup(popupFor(loc.name), {maxWidth: mw, maxHeight: 260, autoPanPaddingTopLeft: [48, 32], autoPanPaddingBottomRight: [24, 24]});\n"
+     "        break;\n"
+     "      }\n"
+     "    }\n"
+     "  });\n"
+     "})();\n"
+     "</script>\n")))
+
 (defun org2site--report-bad-slugs (pages)
   "文件名规范检查：一律小写英文 slug，中文名请翻译成英文（用户定的规则）。
 只警告不中断 —— 构建不能因为新加了一篇中文名文件就整个挂掉。"
@@ -1008,7 +1102,13 @@ posts：看 #+DATE；没有日期的算老。
                    (body (org2site-post-augment
                           p (if (org2site-page-stale-p p)
                                 (org2site-freeze-external-links body)
-                              body))))
+                              body)))
+                   ;; /footprints/：地图标记弹窗列出 #+LOCATION 对应的文章。
+                   ;; 必须放在外链冻结之后 —— 冻结只看 <a href="http…">，这里没有；
+                   ;; 但描述摘要取的是更早的 body，不受影响。
+                   (body (if (string= rel "footprints.org")
+                             (concat body (org2site-footprints-script pages))
+                           body)))
               (let ((org2site-page-path url)
                     (org2site-page-description desc)
                     (org2site-page-type (if (string= (nth 3 p) "posts") "article" "website")))

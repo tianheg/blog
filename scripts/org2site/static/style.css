@@ -1065,3 +1065,45 @@ th, td { overflow-wrap: anywhere; }
   min-height: 2.75rem;
 }
 }
+
+/* ---------- /footprints/ 地图标记弹窗 ----------------------------------------
+   Leaflet 的 CSS 是从 unpkg 在正文里晚于 style.css 加载的、而且不带 @layer ——
+   未分层的声明一律压过分层（@layer pages 写的会被 Leaflet 的 .leaflet-container a
+   直接吃掉，实测链接还是 #0078A8）。所以这一段必须写在 @layer 之外，并提高一级
+   特异性（.leaflet-container .fp-popup …）压过 Leaflet 同层规则。
+   顺带把弹窗底色/字色接到站点 token 上：Leaflet 默认白底黑字，暗色主题下读不了。 */
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: var(--bg);
+  color: var(--fg);
+}
+.leaflet-container .fp-popup {
+  font-family: var(--font-content);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--fg);
+}
+.leaflet-container .fp-popup > b {
+  font-size: var(--text-base);
+  color: var(--heading);
+}
+.leaflet-container .fp-popup ul {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--rule);
+}
+.leaflet-container .fp-popup li { margin: 0; }
+.leaflet-container .fp-popup li + li { margin-top: var(--space-2); }
+.leaflet-container .fp-popup a {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 0.06em;
+}
+.leaflet-container .fp-popup .fp-empty {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
